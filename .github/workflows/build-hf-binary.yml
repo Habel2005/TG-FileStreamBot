@@ -1,0 +1,90 @@
+name: Build hardened Linux binary
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-hf-binary.yml']
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Full reviewed Git commit SHA to build'
+        required: true
+        default: 'e95a407b03bc6d89acfff713b01cca35d249504f'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-linux-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Habel2005/TG-FileStreamBot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha || 'e95a407b03bc6d89acfff713b01cca35d249504f' }}
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Validate source revision
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - name: Checkout reviewed source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify checkout
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify dependencies
+        run: |
+          go mod download
+          go mod verify
+          git diff --exit-code -- go.mod go.sum
+      - name: Test and build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          GOOS=linux GOARCH=amd64 go build -v -p 2 -mod=readonly -buildvcs=false -trimpath -ldflags="-s -w" -o dist/fsb-linux-amd64 ./cmd/fsb
+          go test -p 2 -mod=readonly -trimpath ./...
+          go vet -p 2 -mod=readonly ./...
+          file dist/fsb-linux-amd64
+          git diff --exit-code -- go.mod go.sum
+          (cd dist && sha256sum fsb-linux-amd64 > fsb-linux-amd64.sha256)
+          cat dist/fsb-linux-amd64.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fsb-linux-amd64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha || 'e95a407b03bc6d89acfff713b01cca35d249504f' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fsb-linux-amd64
+          path: dist
+      - name: Verify and publish commit-specific release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          (cd dist && sha256sum -c fsb-linux-amd64.sha256)
+          tag="hf-linux-$SOURCE_SHA"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "Hugging Face Linux amd64 - $SOURCE_SHA" --notes "Static binary from reviewed source $SOURCE_SHA. Built and tested on GitHub Actions. SHA-256 checksum included." --latest=false dist/fsb-linux-amd64 dist/fsb-linux-amd64.sha256
