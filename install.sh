@@ -15,7 +15,7 @@ ERROR='\033[38;2;230;57;70m'        # coral-mid
 MUTED='\033[38;2;90;100;128m'       # text-muted
 NC='\033[0m' # No Color
 
-REPO="EverythingSuckz/TG-FileStreamBot"
+REPO="Habel2005/TG-FileStreamBot"
 GUM_VERSION="0.13.0"
 TMPFILES=()
 HAS_TTY="false"
@@ -564,7 +564,7 @@ main() {
 
     if command -v gpg &> /dev/null; then
         ui_info "gpg detected. Fetching developer's public key..."
-        download_file "https://github.com/EverythingSuckz.gpg" "dev_key.asc"
+        download_file "https://github.com/Habel2005.gpg" "dev_key.asc"
         
         # Create a temporary keyring to avoid polluting the user's keychain
         local keyring="--no-default-keyring --keyring ./temp_keyring.gpg"
@@ -680,7 +680,9 @@ main() {
         local dl_env
         dl_env="$(mktempdir)/fsb.sample.env"
         
-        if download_file "$env_url" "$dl_env"; then
+        if [[ -e "$ENV_DIR/fsb.env" ]]; then
+            ui_warn "Keeping existing fsb.env"
+        elif download_file "$env_url" "$dl_env"; then
             if mv "$dl_env" "$ENV_DIR/fsb.env" 2>/dev/null; then
                 ui_success "Saved fsb.env"
             else

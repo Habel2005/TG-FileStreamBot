@@ -54,7 +54,10 @@ func GetTGMessage(ctx context.Context, client *gotgproto.Client, messageID int) 
 	if err != nil {
 		return nil, err
 	}
-	messages := res.(*tg.MessagesChannelMessages)
+	messages, ok := res.(*tg.MessagesChannelMessages)
+	if !ok || len(messages.Messages) == 0 {
+		return nil, errors.New("missing message")
+	}
 	message := messages.Messages[0]
 	if _, ok := message.(*tg.Message); ok {
 		return message.(*tg.Message), nil
@@ -194,5 +197,9 @@ func ForwardMessages(ctx *ext.Context, fromChatId, toChatId int64, messageID int
 	if err != nil {
 		return nil, err
 	}
-	return update.(*tg.Updates), nil
+	updates, ok := update.(*tg.Updates)
+	if !ok {
+		return nil, errors.New("unexpected response")
+	}
+	return updates, nil
 }

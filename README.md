@@ -1,20 +1,14 @@
-<h1 align="center">Telegram File Stream Bot</h1>
-<p align="center">
-  </a>
-  <p align="center">
-    <a herf="https://github.com/EverythingSuckz/TG-FileStreamBot">
-        <img src="https://filestream.bot/logo.svg" height="100" width="100" alt="File Stream Bot Logo">
-    </a>
-</p>
-  <p align="center">
-    A Telegram bot to <b>generate direct link</b> for your Telegram files.
-    <br />
-    << <a href="https://filestream.bot/getting-started">Visit docs</a> |  <a href="https://filestream.bot/support">Support</a> >>
-  </p>
-</p>
+# TG-FileStreamBot for People Library
 
+This fork requires a private gateway credential and a Telegram user allowlist.
+The generated URLs are permanent references for People Library. Direct browser
+requests are denied. The original hash is retained for compatibility.
 
-
+Read the [deployment and rollback guide](SECURITY-DEPLOYMENT.md) before starting.
+Use the Dockerfile at the repository root or build with Go 1.26.12 or newer.
+The [sample configuration](fsb.sample.env) starts in lockdown and contains no credentials.
+For local Compose builds, put settings in a private fsb.env and run
+`docker compose up --build` behind a TLS proxy on the same host.
 
 ## Credits
 

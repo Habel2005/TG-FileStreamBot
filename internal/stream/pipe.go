@@ -217,7 +217,7 @@ func (p *StreamPipe) prefetch() {
 		// ignore context cancellation cuz it's expected on disconnect
 		if fetchErr != nil {
 			if p.ctx.Err() == nil {
-				p.log.Error("block download failed", zap.Error(fetchErr))
+				p.log.Error("block download failed")
 			}
 			return
 		}

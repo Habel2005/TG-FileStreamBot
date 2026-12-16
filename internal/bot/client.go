@@ -8,7 +8,10 @@ import (
 
 	"go.uber.org/zap"
 
+	"EverythingSuckz/fsb/internal/utils"
 	"github.com/celestix/gotgproto"
+	"github.com/celestix/gotgproto/dispatcher"
+	"github.com/celestix/gotgproto/ext"
 	"github.com/celestix/gotgproto/sessionMaker"
 	"github.com/glebarez/sqlite"
 )
@@ -32,6 +35,7 @@ func StartClient(log *zap.Logger) (*gotgproto.Client, error) {
 					sqlite.Open("fsb.session"),
 				),
 				DisableCopyright: true,
+				ErrorHandler:     handlerError, PanicHandler: handlerPanic,
 			},
 		)
 		resultChan <- struct {
@@ -48,8 +52,17 @@ func StartClient(log *zap.Logger) (*gotgproto.Client, error) {
 			return nil, result.err
 		}
 		commands.Load(log, result.client.Dispatcher)
-		log.Info("Client started", zap.String("username", result.client.Self.Username))
+		log.Info("Client started")
 		Bot = result.client
 		return result.client, nil
 	}
+}
+
+// Override dispatcher defaults which print arbitrary errors and panic stacks.
+func handlerError(_ *ext.Context, _ *ext.Update, _ string) error {
+	utils.Logger.Error("telegram_handler_error")
+	return dispatcher.EndGroups
+}
+func handlerPanic(_ *ext.Context, _ *ext.Update, _ string) {
+	utils.Logger.Error("telegram_handler_panic")
 }

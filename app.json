@@ -10,7 +10,7 @@
         "file-to-link",
         "TG-FileStreamBot"
     ],
-    "repository": "https://github.com/EverythingSuckz/TG-FileStreamBot",
+    "repository": "https://github.com/Habel2005/TG-FileStreamBot",
     "logo": "https://telegra.ph/file/a8bb3f6b334ad1200ddb4.png",
     "env": {
         "API_ID": {
@@ -26,8 +26,8 @@
             "description": "channel ID for the log channel where the bot will forward media messages and store these files"
         },
         "HOST": {
-            "description": "A Fully Qualified Domain Name or Heroku App URL. (eg. https://example.herokuapp.com). Update it After Deploying the Bot",
-            "required": false
+            "description": "Public HTTPS origin of this bot",
+            "required": true
         },
         "HASH_LENGTH": {
             "description": "Custom hash length for generated URLs. The hash length must be greater than 5 and less than or equal to 32. Default to 6",
@@ -41,11 +41,29 @@
         "USER_SESSION": {
             "description": "A pyrogram session string for a user bot. Used for auto adding the bots to LOG_CHANNEL. Default to null",
             "required": false
+        },
+        "ALLOWED_USERS": {
+            "description": "Allowed Telegram user IDs",
+            "required": true
+        },
+        "MEDIA_GATEWAY_SECRET": {
+            "description": "Shared gateway secret",
+            "required": true
+        },
+        "TLS_TERMINATED_BY_PROXY": {
+            "description": "Set true only behind a private TLS ingress",
+            "required": true
+        },
+        "LOCKDOWN_MODE": {
+            "description": "Keep enabled until both services are ready",
+            "value": "true"
         }
     },
-    "buildpacks": [{
-        "url": "heroku/go"
-      }],
+    "buildpacks": [
+        {
+            "url": "heroku/go"
+        }
+    ],
     "formation": {
         "web": {
             "quantity": 1,

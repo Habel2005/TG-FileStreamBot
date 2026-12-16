@@ -19,8 +19,8 @@ var UserBot *UserBotStruct = &UserBotStruct{}
 
 func StartUserBot(l *zap.Logger) {
 	log := l.Named("USERBOT")
-	if config.ValueOf.UserSession == "" {
-		log.Warn("User session is empty")
+	if !config.ValueOf.EnableUserbot || config.ValueOf.Lockdown || config.ValueOf.UserSession == "" {
+		log.Info("Userbot disabled")
 		return
 	}
 	log.Sugar().Infoln("Starting userbot")
@@ -31,17 +31,18 @@ func StartUserBot(l *zap.Logger) {
 		&gotgproto.ClientOpts{
 			Session:          sessionMaker.PyrogramSession(config.ValueOf.UserSession),
 			DisableCopyright: true,
+			ErrorHandler:     handlerError, PanicHandler: handlerPanic,
 		},
 	)
 	if err != nil {
-		log.Error("Failed to start userbot", zap.Error(err))
+		log.Error("Failed to start userbot")
 		return
 	}
 	UserBot.log = log
 	UserBot.client = client
-	log.Info("Userbot started", zap.String("username", client.Self.Username), zap.String("FirstName", client.Self.FirstName), zap.String("LastName", client.Self.LastName))
+	log.Info("Userbot started")
 	if err := UserBot.AddBotsAsAdmins(); err != nil {
-		log.Error("Failed to add bots as admins", zap.Error(err))
+		log.Error("Failed to add bots as admins")
 		return
 	}
 }
@@ -59,7 +60,7 @@ func (u *UserBotStruct) AddBotsAsAdmins() error {
 		},
 	)
 	if err != nil {
-		u.log.Error("Failed to get channel info", zap.Error(err))
+		u.log.Error("Failed to get channel info")
 		return errors.New("failed to get channel info")
 	}
 	if len(channelInfos.GetChats()) == 0 {
@@ -74,7 +75,7 @@ func (u *UserBotStruct) AddBotsAsAdmins() error {
 		Limit:   100,
 	})
 	if err != nil {
-		u.log.Error("Failed to get admins", zap.Error(err))
+		u.log.Error("Failed to get admins")
 		return err
 	}
 	for _, admin := range admins.(*tg.ChannelsChannelParticipants).Participants {
@@ -82,11 +83,14 @@ func (u *UserBotStruct) AddBotsAsAdmins() error {
 			currentAdmins = append(currentAdmins, user.UserID)
 		}
 	}
-	for _, bot := range Workers.Bots {
+	Workers.mut.Lock()
+	bots := append([]*Worker(nil), Workers.Bots...)
+	Workers.mut.Unlock()
+	for _, bot := range bots {
 		isAdmin := false
 		for _, admin := range currentAdmins {
 			if admin == bot.Self.ID {
-				u.log.Sugar().Infof("Bot @%s is already an admin", bot.Self.Username)
+
 				isAdmin = true
 				continue
 			}
@@ -96,7 +100,8 @@ func (u *UserBotStruct) AddBotsAsAdmins() error {
 		}
 		botInfo, err := ctx.ResolveUsername(bot.Self.Username)
 		if err != nil {
-			u.log.Warn(err.Error())
+			u.log.Warn("admin operation failed")
+			continue
 		}
 		_, err = u.client.API().ChannelsEditAdmin(
 			u.client.CreateContext().Context,
@@ -110,10 +115,11 @@ func (u *UserBotStruct) AddBotsAsAdmins() error {
 			},
 		)
 		if err != nil {
-			u.log.Sugar().Warnf("Failed to add @%s as admin", bot.Self.Username)
-			u.log.Warn(err.Error())
+
+			u.log.Warn("admin operation failed")
+			continue
 		}
-		u.log.Sugar().Infof("Added @%s as admin", bot.Self.Username)
+
 	}
 	return nil
 }

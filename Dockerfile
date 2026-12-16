@@ -1,11 +1,15 @@
-FROM --platform=$BUILDPLATFORM golang:1.25-alpine3.21 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /app
-COPY . .
+COPY go.mod go.sum ./
+COPY cmd/ cmd/
+COPY config/ config/
+COPY internal/ internal/
+COPY pkg/ pkg/
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /app/fsb -ldflags="-w -s" ./cmd/fsb
 
-FROM alpine:3.21
+FROM alpine:3.24
 RUN apk add --no-cache ffmpeg ca-certificates tzdata
 RUN adduser -D -u 1000 hfuser \
     && mkdir -p /app /tmp \

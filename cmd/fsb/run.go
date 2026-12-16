@@ -27,44 +27,55 @@ var runCmd = &cobra.Command{
 var startTime time.Time = time.Now()
 
 func runApp(cmd *cobra.Command, args []string) {
-	// initialize logger early so config loading is logged to file
+	// initialize logger early so config loading is sanitized
 	utils.InitLogger(false)
 	config.Load(utils.Logger, cmd)
 	// reinitialize with correct dev mode
 	utils.InitLogger(config.ValueOf.Dev)
 	log := utils.Logger
 	mainLogger := log.Named("Main")
-	mainLogger.Info("Starting server")
+	mainLogger.Info("security_configured", zap.Bool("lockdown", config.ValueOf.Lockdown), zap.Bool("tls_proxy", config.ValueOf.TLSProxy), zap.Bool("userbot", config.ValueOf.EnableUserbot))
+	if !config.ValueOf.TLSProxy && !config.ValueOf.Lockdown {
+		mainLogger.Fatal("require a private TLS-terminating ingress and TLS_TERMINATED_BY_PROXY=true")
+	}
 	router := getRouter(log)
 
-	mainBot, err := bot.StartClient(log)
-	if err != nil {
-		log.Sugar().Fatalf("Failed to start main bot: %v", err)
+	if !config.ValueOf.Lockdown {
+		mainBot, err := bot.StartClient(log)
+		if err != nil {
+			log.Fatal("Failed to start main bot")
+		}
+		cache.InitCache(log)
+		workers, err := bot.StartWorkers(log)
+		if err != nil {
+			log.Fatal("Failed to start workers")
+		}
+		workers.AddDefaultClient(mainBot, mainBot.Self)
+		bot.StartUserBot(log)
 	}
-	cache.InitCache(log)
-	workers, err := bot.StartWorkers(log)
-	if err != nil {
-		log.Sugar().Fatalf("Failed to start workers: %v", err)
-	}
-	workers.AddDefaultClient(mainBot, mainBot.Self)
-	bot.StartUserBot(log)
 	mainLogger.Info("Server started", zap.Int("port", config.ValueOf.Port))
 	mainLogger.Info("File Stream Bot", zap.String("version", versionString))
-	mainLogger.Sugar().Infof("Server is running at %s", config.ValueOf.Host)
-	err = router.Run(fmt.Sprintf(":%d", config.ValueOf.Port))
-	if err != nil {
-		mainLogger.Sugar().Fatalf("Server failed to start: %v", err)
+	server := &http.Server{Addr: fmt.Sprintf(":%d", config.ValueOf.Port), Handler: router,
+		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 16384}
+	if err := server.ListenAndServe(); err != nil {
+		mainLogger.Fatal("server failed")
 	}
 }
 
 func getRouter(log *zap.Logger) *gin.Engine {
-	if config.ValueOf.Dev {
-		gin.SetMode(gin.DebugMode)
-	} else {
-		gin.SetMode(gin.ReleaseMode)
-	}
-	router := gin.Default()
-	router.Use(gin.ErrorLogger())
+	gin.SetMode(gin.ReleaseMode)
+	router := gin.New()
+	router.RedirectTrailingSlash = false
+	_ = router.SetTrustedProxies(nil)
+	router.Use(func(c *gin.Context) {
+		defer func() {
+			if recover() != nil {
+				log.Error("request_failed")
+				c.AbortWithStatus(500)
+			}
+		}()
+		c.Next()
+	})
 	router.GET("/", func(ctx *gin.Context) {
 		ctx.JSON(http.StatusOK, types.RootResponse{
 			Message: "Server is running.",

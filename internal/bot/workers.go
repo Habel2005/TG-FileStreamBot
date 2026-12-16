@@ -25,7 +25,7 @@ type Worker struct {
 }
 
 func (w *Worker) String() string {
-	return fmt.Sprintf("{Worker (%d|@%s)}", w.ID, w.Self.Username)
+	return fmt.Sprintf("{Worker (%d)}", w.ID)
 }
 
 type BotWorkers struct {
@@ -46,10 +46,12 @@ func (w *BotWorkers) Init(log *zap.Logger) {
 }
 
 func (w *BotWorkers) AddDefaultClient(client *gotgproto.Client, self *tg.User) {
+	w.mut.Lock()
+	defer w.mut.Unlock()
 	if w.Bots == nil {
 		w.Bots = make([]*Worker, 0)
 	}
-	w.incStarting()
+	w.starting++
 	w.Bots = append(w.Bots, &Worker{
 		Client: client,
 		ID:     w.starting,
@@ -59,20 +61,18 @@ func (w *BotWorkers) AddDefaultClient(client *gotgproto.Client, self *tg.User) {
 	w.log.Sugar().Info("Default bot loaded")
 }
 
-func (w *BotWorkers) incStarting() {
-	w.mut.Lock()
-	defer w.mut.Unlock()
-	w.starting++
-}
-
 func (w *BotWorkers) Add(token string) (err error) {
-	w.incStarting()
-	var botID int = w.starting
+	w.mut.Lock()
+	w.starting++
+	botID := w.starting
+	w.mut.Unlock()
 	client, err := startWorker(w.log, token, botID)
 	if err != nil {
 		return err
 	}
-	w.log.Sugar().Infof("Bot @%s loaded with ID %d", client.Self.Username, botID)
+	w.mut.Lock()
+	defer w.mut.Unlock()
+	w.log.Info("Worker loaded", zap.Int("index", botID))
 	w.Bots = append(w.Bots, &Worker{
 		Client: client,
 		ID:     botID,
@@ -103,8 +103,8 @@ func StartWorkers(log *zap.Logger) (*BotWorkers, error) {
 	if config.ValueOf.UseSessionFile {
 		Workers.log.Sugar().Info("Using session file for workers")
 		newpath := filepath.Join(".", "sessions")
-		if err := os.MkdirAll(newpath, os.ModePerm); err != nil {
-			Workers.log.Error("Failed to create sessions directory", zap.Error(err))
+		if err := os.MkdirAll(newpath, 0700); err != nil {
+			Workers.log.Error("Failed to create sessions directory")
 			return nil, err
 		}
 	}
@@ -130,7 +130,7 @@ func StartWorkers(log *zap.Logger) (*BotWorkers, error) {
 			select {
 			case err := <-done:
 				if err != nil {
-					Workers.log.Error("Failed to start worker", zap.Int("index", i), zap.Error(err))
+					Workers.log.Error("Failed to start worker", zap.Int("index", i))
 				} else {
 					atomic.AddInt32(&successfulStarts, 1)
 				}
@@ -161,7 +161,8 @@ func startWorker(l *zap.Logger, botToken string, index int) (*gotgproto.Client, 
 		&gotgproto.ClientOpts{
 			Session:          sessionType,
 			DisableCopyright: true,
-			Middlewares:      GetFloodMiddleware(log.Desugar()),
+			ErrorHandler:     handlerError, PanicHandler: handlerPanic,
+			Middlewares: GetFloodMiddleware(log.Desugar()),
 		},
 	)
 	if err != nil {

@@ -16,6 +16,9 @@ on:
     types: [opened, pinned, closed, reopened]
 jobs:
   notify:
+    if: vars.ENABLE_TELEGRAM_NOTIFICATIONS == 'true'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

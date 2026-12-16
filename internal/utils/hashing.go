@@ -3,6 +3,7 @@ package utils
 import (
 	"EverythingSuckz/fsb/config"
 	"EverythingSuckz/fsb/internal/types"
+	"crypto/subtle"
 )
 
 func PackFile(fileName string, fileSize int64, mimeType string, fileID int64) string {
@@ -14,5 +15,5 @@ func GetShortHash(fullHash string) string {
 }
 
 func CheckHash(inputHash string, expectedHash string) bool {
-	return inputHash == GetShortHash(expectedHash)
+	return subtle.ConstantTimeCompare([]byte(inputHash), []byte(GetShortHash(expectedHash))) == 1
 }

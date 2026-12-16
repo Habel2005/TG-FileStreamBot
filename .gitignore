@@ -23,7 +23,7 @@ fsb.env
 
 # Session files
 *.session*
-sessons/
+sessions/
 
 # build folder
 dist/
@@ -31,3 +31,26 @@ dist/
 # logs folder
 logs/
 *.log
+.env.*
+*.pem
+
+.DS_Store
+*.env
+!fsb.sample.env
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+*firebase-adminsdk*.json
+*.sqlite*
+*.db
+/.cache/
+/cache/
+/bin/
+/fsb
+/cmd/fsb/fsb
+*.tmp
+*.bin
+*.ts
+*.m3u8
